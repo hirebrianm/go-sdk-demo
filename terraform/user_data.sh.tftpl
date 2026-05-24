@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euxo pipefail
+
+dnf update -y
+dnf install -y docker awscli
+
+systemctl enable docker
+systemctl start docker
+
+TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" \
+  -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
+
+REGION=$(curl -s -H "X-aws-ec2-metadata-token: $${TOKEN}" \
+  http://169.254.169.254/latest/dynamic/instance-identity/document \
+  | grep region \
+  | awk -F\" '{print $4}')
+
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+
+aws ecr get-login-password --region "$${REGION}" \
+  | docker login \
+      --username AWS \
+      --password-stdin \
+      "$${ACCOUNT_ID}.dkr.ecr.$${REGION}.amazonaws.com"
+
+docker rm -f ${app_name} || true
+
+docker pull ${container_image}
+
+docker run -d \
+  --name ${app_name} \
+  --restart unless-stopped \
+  -p ${container_port}:${container_port} \
+  -e APP_ENV=production \
+  -e PORT=${container_port} \
+  ${container_image}

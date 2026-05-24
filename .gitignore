@@ -1,0 +1,11 @@
+# Compiled binary
+/go-sdk-demo
+
+# Terraform
+terraform/.terraform
+terraform/*.tfstate
+terraform/*.tfstate.backup
+terraform/.terraform.lock.hcl
+
+# Database
+*.db
